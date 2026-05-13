@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Историческая гонка: Игрок против бота</title>
+
+  <style>
+    :root{
+      --bg:#f6f9ff;
+      --card:#ffffff;
+      --text:#1b2430;
+      --muted:#6a7688;
+      --blue:#2f80ed;
+      --blue-soft:#dcecff;
+      --red:#e94b5b;
+      --red-soft:#ffe2e6;
+      --gold:#f5b942;
+      --green:#28a86b;
+      --line:#d9e3f2;
+      --shadow:0 18px 45px rgba(42,60,90,.14);
+      --shadow2:0 10px 25px rgba(42,60,90,.12);
+      --radius:26px;
+    }
+
+    *{box-sizing:border-box}
+
+    html,body{
+      margin:0;
+      min-height:100%;
+      font-family:Inter, Arial, sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(circle at 10% 10%, #ffffff 0 12%, transparent 35%),
+        radial-gradient(circle at 85% 15%, #e9f4ff 0 10%, transparent 32%),
+        radial-gradient(circle at 50% 100%, #fff1dc 0 10%, transparent 38%),
+        var(--bg);
+      background-size:120% 120%;
+      overflow-x:hidden;
+      animation:bgBreath 16s ease-in-out infinite alternate;
+    }
+
+    @keyframes bgBreath{
+      from{background-position:0% 0%}
+      to{background-position:100% 45%}
+    }
+
+    button{font:inherit}
+
+    .app{
+      width:min(1220px, 96vw);
+      margin:0 auto;
+      padding:28px 0 34px;
+      position:relative;
+      z-index:1;
+    }
+
+    .hero{
+      margin-bottom:18px;
+      padding:20px 22px;
+      border-radius:30px;
+      background:rgba(255,255,255,.76);
+      border:1px solid rgba(255,255,255,.9);
+      box-shadow:var(--shadow2);
+      backdrop-filter:blur(14px);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      flex-wrap:wrap;
+    }
+
+    .hero h1{
+      margin:0;
+      font-size:clamp(24px, 3vw, 40px);
+      line-height:1;
+      letter-spacing:-.05em;
+    }
+
+    .hero p{
+      margin:8px 0 0;
+      color:var(--muted);
+      font-weight:800;
+      line-height:1.35;
+    }
+
+    .hero-actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .main-btn,
+    .ghost-btn,
+    .danger-btn{
+      border:0;
+      cursor:pointer;
+      padding:13px 18px;
+      border-radius:18px;
+      font-weight:1000;
+      white-space:nowrap;
+      transition:transform .22s ease, box-shadow .22s ease;
+    }
+
+    .main-btn{
+      background:#101828;
+      color:#fff;
+      box-shadow:0 10px 22px rgba(16,24,40,.18);
+    }
+
+    .ghost-btn{
+      background:#fff;
+      color:#263244;
+      border:1px solid #e6edf7;
+      box-shadow:0 8px 18px rgba(42,60,90,.08);
+    }
+
+    .danger-btn{
+      background:#e94b5b;
+      color:#fff;
+      box-shadow:0 10px 22px rgba(233,75,91,.20);
+    }
+
+    .main-btn:hover,
+    .ghost-btn:hover,
+    .danger-btn:hover{
+      transform:translateY(-2px);
+    }
+
+    .top{
+      display:grid;
+      grid-template-columns:1fr 280px 1fr;
+      gap:18px;
+      align-items:stretch;
+      margin-bottom:18px;
+    }
+
+    .team-card{
+      position:relative;
+      overflow:hidden;
+      background:var(--card);
+      border-radius:var(--radius);
+      padding:20px;
+      box-shadow:var(--shadow2);
+      border:2px solid transparent;
+      min-height:160px;
+      transition:
+        transform .28s cubic-bezier(.18,.9,.22,1),
+        box-shadow .28s ease,
+        border-color .28s ease,
+        filter .28s ease;
+      animation:cardRise .55s ease both;
+    }
+
+    .team-card:hover{
+      transform:translateY(-5px);
+      box-shadow:var(--shadow);
+      filter:saturate(1.03);
+    }
+
+    .team-card:after{
+      content:"";
+      position:absolute;
+      top:-70%;
+      left:-45%;
+      width:65%;
+      height:230%;
+      background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent);
+      transform:rotate(22deg) translateX(-160%);
+      transition:transform .65s ease;
+      pointer-events:none;
+    }
+
+    .team-card:hover:after{
+      transform:rotate(22deg) translateX(260%);
+    }
+
+    @keyframes cardRise{
+      from{opacity:0; transform:translateY(14px) scale(.98)}
+      to{opacity:1; transform:translateY(0) scale(1)}
+    }
+
+    .team-card.active{
+      transform:translateY(-4px);
+      box-shadow:var(--shadow);
+    }
+
+    .team-card.active .team-dot{
+      animation:dotPulse 1.25s ease-in-out infinite;
+    }
+
+    @keyframes dotPulse{
+      0%,100%{
+        transform:scale(1);
+        box-shadow:0 0 0 0 rgba(47,128,237,.0), inset 0 0 0 4px rgba(255,255,255,.5);
+      }
+      50%{
+        transform:scale(1.12);
+        box-shadow:0 0 0 8px rgba(47,128,237,.12), inset 0 0 0 4px rgba(255,255,255,.5);
+      }
+    }
+
+    .team-card.blue.active{border-color:var(--blue)}
+    .team-card.red.active{border-color:var(--red)}
+
+    .team-card:before{
+      content:"";
+      position:absolute;
+      inset:auto -40px -70px auto;
+      width:170px;
+      height:170px;
+      border-radius:999px;
+      opacity:.72;
+    }
+
+    .team-card.blue:before{background:var(--blue-soft)}
+    .team-card.red:before{background:var(--red-soft)}
+
+    .team-name{
+      position:relative;
+      z-index:1;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      font-size:24px;
+      font-weight:1000;
+      letter-spacing:-.04em;
+    }
+
+    .team-dot{
+      width:20px;
+      height:20px;
+      border-radius:999px;
+      box-shadow:inset 0 0 0 4px rgba(255,255,255,.5);
+    }
+
+    .blue .team-dot{background:var(--blue)}
+    .red .team-dot{background:var(--red)}
+
+    .team-sub{
+      position:relative;
+      z-index:1;
+      margin-top:8px;
+      color:var(--muted);
+      font-weight:800;
+      line-height:1.35;
+    }
+
+    .team-stats{
+      position:relative;
+      z-index:1;
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+      margin-top:18px;
+    }
+
+    .stat{
+      padding:14px;
+      border-radius:20px;
+      background:#f7f9fd;
+      border:1px solid #edf1f8;
+    }
+
+    .stat b{
+      display:block;
+      font-size:28px;
+      line-height:1;
+      margin-bottom:5px;
+    }
+
+    .stat span{
+      color:var(--muted);
+      font-size:13px;
+      font-weight:900;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+    }
+
+    .cube-panel{
+      position:relative;
+      display:grid;
+      place-items:center;
+      background:linear-gradient(180deg, #ffffff, #eef6ff);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow2);
+      border:1px solid rgba(255,255,255,.9);
+      padding:18px;
+      min-height:220px;
+      animation:cardRise .55s .04s ease both;
+      transition:transform .28s ease, box-shadow .28s ease;
+      overflow:hidden;
+    }
+
+    .cube-panel:hover{
+      transform:translateY(-3px);
+      box-shadow:var(--shadow);
+    }
+
+    .roll-btn{
+      width:172px;
+      height:172px;
+      display:grid;
+      place-items:center;
+      border:0;
+      background:transparent;
+      cursor:pointer;
+      perspective:900px;
+      padding:0;
+      position:relative;
+      z-index:1;
+    }
+
+    .roll-btn:disabled{
+      cursor:not-allowed;
+      opacity:.72;
+    }
+
+    .roll-btn.bot-click{
+      animation:botClick .55s ease;
+    }
+
+    @keyframes botClick{
+      0%,100%{transform:scale(1)}
+      50%{transform:scale(.93)}
+    }
+
+    .rubik{
+      width:128px;
+      height:128px;
+      position:relative;
+      transform-style:preserve-3d;
+      transform:rotateX(-24deg) rotateY(-36deg);
+      transition:transform .4s ease;
+    }
+
+    .rubik.rolling{
+      animation:cubeRoll .95s cubic-bezier(.2,.8,.18,1);
+    }
+
+    @keyframes cubeRoll{
+      0%{transform:rotateX(-24deg) rotateY(-36deg) rotateZ(0)}
+      30%{transform:rotateX(230deg) rotateY(160deg) rotateZ(55deg) scale(1.08)}
+      65%{transform:rotateX(460deg) rotateY(390deg) rotateZ(-40deg) scale(.96)}
+      100%{transform:rotateX(-24deg) rotateY(-36deg) rotateZ(0) scale(1)}
+    }
+
+    .face{
+      position:absolute;
+      width:128px;
+      height:128px;
+      display:grid;
+      grid-template-columns:repeat(3, 1fr);
+      gap:5px;
+      padding:9px;
+      border-radius:13px;
+      background:#151922;
+      border:2px solid rgba(16,24,40,.28);
+      box-shadow:
+        inset 0 0 18px rgba(0,0,0,.25),
+        0 10px 24px rgba(16,24,40,.18);
+    }
+
+    .sticker{
+      border-radius:7px;
+      box-shadow:
+        inset 0 -4px 10px rgba(0,0,0,.18),
+        inset 0 3px 6px rgba(255,255,255,.55);
+    }
+
+    .front{transform:translateZ(64px)}
+    .back{transform:rotateY(180deg) translateZ(64px)}
+    .right{transform:rotateY(90deg) translateZ(64px)}
+    .left{transform:rotateY(-90deg) translateZ(64px)}
+    .topFace{transform:rotateX(90deg) translateZ(64px)}
+    .bottom{transform:rotateX(-90deg) translateZ(64px)}
+
+    .cube-number{
+      position:absolute;
+      inset:50% auto auto 50%;
+      transform:translate3d(-50%,-50%,82px);
+      width:78px;
+      min-height:66px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:3px;
+      border-radius:20px;
+      background:rgba(255,255,255,.94);
+      color:#101828;
+      font-weight:1000;
+      line-height:1;
+      text-align:center;
+      box-shadow:0 10px 18px rgba(16,24,40,.18);
+      border:2px solid rgba(16,24,40,.08);
+      z-index:20;
+      pointer-events:none;
+      backface-visibility:hidden;
+    }
+
+    .cube-number strong{
+      display:block;
+      font-size:35px;
+      letter-spacing:-.04em;
+    }
+
+    .cube-number span{
+      display:block;
+      font-size:11px;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+      color:#42526a;
+    }
+
+    .turn-label{
+      margin-top:8px;
+      font-weight:1000;
+      text-align:center;
+      color:#263244;
+      position:relative;
+      z-index:1;
+      min-height:24px;
+    }
+
+    .game-map{
+      position:relative;
+      height:560px;
+      border-radius:36px;
+      overflow:hidden;
+      background:
+        linear-gradient(120deg, rgba(255,255,255,.92), rgba(255,255,255,.64)),
+        radial-gradient(circle at 8% 22%, rgba(47,128,237,.12), transparent 28%),
+        radial-gradient(circle at 92% 70%, rgba(233,75,91,.14), transparent 30%),
+        radial-gradient(circle at 50% 44%, rgba(245,185,66,.18), transparent 24%);
+      border:1px solid rgba(255,255,255,.9);
+      box-shadow:var(--shadow);
+      animation:mapAppear .65s .08s ease both;
+    }
+
+    .game-map:before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background-image:
+        linear-gradient(rgba(47,128,237,.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(47,128,237,.045) 1px, transparent 1px);
+      background-size:42px 42px;
+      mask-image:linear-gradient(180deg, transparent, #000 15%, #000 85%, transparent);
+      pointer-events:none;
+      z-index:0;
+    }
+
+    @keyframes mapAppear{
+      from{opacity:0; transform:translateY(18px)}
+      to{opacity:1; transform:translateY(0)}
+    }
+
+    .map-title{
+      position:absolute;
+      left:24px;
+      top:20px;
+      z-index:4;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      padding:10px 14px;
+      background:rgba(255,255,255,.75);
+      border:1px solid rgba(255,255,255,.9);
+      border-radius:999px;
+      backdrop-filter:blur(10px);
+      font-weight:1000;
+      color:#263244;
+      box-shadow:0 10px 20px rgba(42,60,90,.1);
+    }
+
+    .finish-label{
+      position:absolute;
+      right:22px;
+      top:50%;
+      transform:translateY(-50%);
+      z-index:4;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:8px;
+      min-width:136px;
+      padding:15px 20px;
+      background:
+        linear-gradient(135deg, #101828 0 36%, #2f80ed 36% 58%, #f5b942 58% 76%, #e94b5b 76% 100%);
+      color:white;
+      border-radius:22px;
+      font-size:20px;
+      font-weight:1000;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      box-shadow:0 18px 30px rgba(16,24,40,.25);
+      border:3px solid rgba(255,255,255,.82);
+      overflow:hidden;
+    }
+
+    .finish-label:before{
+      content:"🏁";
+      font-size:22px;
+    }
+
+    .track-svg{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      z-index:1;
+      pointer-events:none;
+    }
+
+    .track-line{
+      fill:none;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+      stroke-width:18;
+      opacity:.18;
+    }
+
+    .track-line.blue-line{stroke:var(--blue)}
+    .track-line.red-line{stroke:var(--red)}
+
+    .track-line-thin{
+      fill:none;
+      stroke-linecap:round;
+      stroke-linejoin:round;
+      stroke-width:4;
+      stroke-dasharray:9 10;
+      opacity:.55;
+    }
+
+    .track-line-thin.blue-line{stroke:var(--blue)}
+    .track-line-thin.red-line{stroke:var(--red)}
+
+    .stop{
+      position:absolute;
+      z-index:3;
+      width:54px;
+      height:54px;
+      transform:translate(-50%,-50%);
+      border-radius:18px;
+      display:grid;
+      place-items:center;
+      background:white;
+      color:#263244;
+      font-weight:1000;
+      box-shadow:0 10px 20px rgba(42,60,90,.14);
+      border:3px solid #e8eef8;
+      user-select:none;
+      animation:stopPop .38s ease both;
+    }
+
+    @keyframes stopPop{
+      from{opacity:0; transform:translate(-50%,-50%) scale(.7)}
+      to{opacity:1; transform:translate(-50%,-50%) scale(1)}
+    }
+
+    .stop.blue-stop{border-color:rgba(47,128,237,.35)}
+    .stop.red-stop{border-color:rgba(233,75,91,.35)}
+
+    .stop.start{
+      background:#fff7e5;
+      border-color:#ffd98a;
+    }
+
+    .stop.finish{
+      background:linear-gradient(135deg, #101828, #2f80ed 48%, #f5b942);
+      color:#fff;
+      border-color:#ffffff;
+      box-shadow:0 14px 28px rgba(16,24,40,.24);
+    }
+
+    .stop.question:after{
+      content:"?";
+      position:absolute;
+      right:-7px;
+      top:-7px;
+      width:22px;
+      height:22px;
+      display:grid;
+      place-items:center;
+      border-radius:999px;
+      background:var(--gold);
+      color:#101828;
+      font-size:14px;
+      border:2px solid white;
+      box-shadow:0 6px 14px rgba(245,185,66,.35);
+    }
+
+    .stop.passed-blue{
+      background:linear-gradient(180deg,#ffffff,#e8f3ff);
+      border-color:var(--blue);
+    }
+
+    .stop.passed-red{
+      background:linear-gradient(180deg,#ffffff,#ffe9ec);
+      border-color:var(--red);
+    }
+
+    .pawn{
+      position:absolute;
+      z-index:5;
+      width:64px;
+      height:64px;
+      transform:translate(-50%,-50%);
+      display:grid;
+      place-items:center;
+      border-radius:24px;
+      color:white;
+      font-size:32px;
+      font-weight:1000;
+      box-shadow:0 20px 30px rgba(42,60,90,.22);
+      transition:
+        left .5s cubic-bezier(.18,.9,.22,1.1),
+        top .5s cubic-bezier(.18,.9,.22,1.1),
+        transform .25s ease,
+        filter .25s ease;
+      animation:pawnIdle 2.4s ease-in-out infinite;
+    }
+
+    @keyframes pawnIdle{
+      0%,100%{filter:drop-shadow(0 0 0 rgba(245,185,66,0))}
+      50%{filter:drop-shadow(0 7px 10px rgba(245,185,66,.16))}
+    }
+
+    .pawn.moving{transform:translate(-50%,-50%) scale(1.14) rotate(-4deg)}
+
+    .blue-pawn{
+      background:linear-gradient(145deg, #57a7ff, var(--blue));
+      border:4px solid rgba(255,255,255,.78);
+    }
+
+    .red-pawn{
+      background:linear-gradient(145deg, #ff7b86, var(--red));
+      border:4px solid rgba(255,255,255,.78);
+    }
+
+    .modal,
+    .intro-modal,
+    .info-modal,
+    .winner{
+      position:fixed;
+      inset:0;
+      display:grid;
+      place-items:center;
+      z-index:60;
+      background:rgba(16,24,40,.42);
+      backdrop-filter:blur(8px);
+      padding:20px;
+      animation:fadeIn .2s ease both;
+    }
+
+    @keyframes fadeIn{
+      from{opacity:0}
+      to{opacity:1}
+    }
+
+    .modal-card,
+    .intro-card,
+    .info-card,
+    .winner-card{
+      width:min(780px, 94vw);
+      max-height:88vh;
+      overflow:auto;
+      background:white;
+      border-radius:34px;
+      box-shadow:0 30px 80px rgba(16,24,40,.28);
+      padding:26px;
+      animation:popIn .28s cubic-bezier(.18,.9,.22,1.08);
+      border:1px solid rgba(255,255,255,.82);
+    }
+
+    @keyframes popIn{
+      from{transform:translateY(18px) scale(.96); opacity:0}
+      to{transform:translateY(0) scale(1); opacity:1}
+    }
+
+    .modal-head{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+      margin-bottom:14px;
+    }
+
+    .modal-title{
+      font-size:24px;
+      font-weight:1000;
+      letter-spacing:-.03em;
+    }
+
+    .close-btn{
+      border:0;
+      cursor:pointer;
+      width:42px;
+      height:42px;
+      border-radius:999px;
+      display:grid;
+      place-items:center;
+      font-size:20px;
+      background:#101828;
+      color:#fff;
+      box-shadow:0 10px 18px rgba(16,24,40,.18);
+      flex:0 0 auto;
+    }
+
+    .intro-card h2,
+    .info-card h2{
+      margin:0;
+      font-size:clamp(30px, 5vw, 54px);
+      line-height:.95;
+      letter-spacing:-.06em;
+    }
+
+    .intro-card p,
+    .intro-card li,
+    .info-card p,
+    .info-card li{
+      color:#344054;
+      font-weight:800;
+      line-height:1.55;
+    }
+
+    .intro-card ul,
+    .info-card ul{
+      margin:14px 0 0;
+      padding-left:22px;
+    }
+
+    .intro-note{
+      margin-top:14px;
+      padding:14px;
+      border-radius:18px;
+      background:#fff8e7;
+      border:1px solid #ffe1a6;
+      color:#6b4800;
+      font-weight:900;
+      line-height:1.45;
+    }
+
+    .question-head{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:14px;
+      margin-bottom:16px;
+    }
+
+    .question-team{
+      padding:9px 14px;
+      border-radius:999px;
+      color:white;
+      font-weight:1000;
+      box-shadow:0 10px 18px rgba(42,60,90,.14);
+    }
+
+    .blue-bg{background:var(--blue)}
+    .red-bg{background:var(--red)}
+
+    .question-number{
+      color:var(--muted);
+      font-weight:900;
+      text-align:right;
+    }
+
+    .question-topic{
+      margin-bottom:8px;
+      display:inline-flex;
+      padding:7px 11px;
+      border-radius:999px;
+      background:#f2f6ff;
+      color:#36506f;
+      font-size:13px;
+      font-weight:1000;
+    }
+
+    .question-text{
+      margin:0 0 18px;
+      font-size:clamp(22px, 3vw, 32px);
+      line-height:1.16;
+      letter-spacing:-.04em;
+      font-weight:1000;
+    }
+
+    .answers{
+      display:grid;
+      gap:12px;
+    }
+
+    .answer{
+      border:2px solid #e6edf7;
+      border-radius:22px;
+      background:#f9fbff;
+      padding:16px 18px;
+      cursor:pointer;
+      text-align:left;
+      font-weight:900;
+      color:#263244;
+      transition:
+        transform .18s ease,
+        border-color .18s ease,
+        background .18s ease,
+        box-shadow .18s ease;
+      animation:answerIn .28s ease both;
+    }
+
+    .answer:nth-child(2){animation-delay:.04s}
+    .answer:nth-child(3){animation-delay:.08s}
+    .answer:nth-child(4){animation-delay:.12s}
+
+    @keyframes answerIn{
+      from{opacity:0; transform:translateY(8px)}
+      to{opacity:1; transform:translateY(0)}
+    }
+
+    .answer:hover{
+      transform:translateY(-2px);
+      border-color:#c8d6ea;
+      background:#ffffff;
+      box-shadow:0 10px 20px rgba(42,60,90,.09);
+    }
+
+    .answer:disabled{
+      cursor:default;
+    }
+
+    .answer.correct{
+      border-color:rgba(40,168,107,.5);
+      background:#eafff4;
+      color:#146c45;
+    }
+
+    .answer.wrong{
+      border-color:rgba(233,75,91,.5);
+      background:#fff0f2;
+      color:#a52e3b;
+      animation:shake .25s ease;
+    }
+
+    .answer.bot-choice{
+      box-shadow:0 0 0 4px rgba(245,185,66,.25);
+    }
+
+    @keyframes shake{
+      0%,100%{transform:translateX(0)}
+      25%{transform:translateX(-5px)}
+      75%{transform:translateX(5px)}
+    }
+
+    .result-note{
+      min-height:28px;
+      margin-top:16px;
+      color:var(--muted);
+      font-weight:1000;
+      line-height:1.45;
+    }
+
+    .winner{
+      z-index:80;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(245,185,66,.35), transparent 25%),
+        radial-gradient(circle at 80% 70%, rgba(47,128,237,.22), transparent 30%),
+        rgba(16,24,40,.58);
+    }
+
+    .winner-card{
+      text-align:center;
+      background:linear-gradient(180deg, rgba(255,255,255,.98), rgba(255,250,240,.96));
+      border-radius:40px;
+      padding:34px;
+    }
+
+    .winner-card h2{
+      margin:0;
+      font-size:clamp(36px, 6vw, 68px);
+      line-height:.95;
+      letter-spacing:-.06em;
+      background:linear-gradient(90deg, #101828, #2f80ed, #f5b942, #e94b5b);
+      -webkit-background-clip:text;
+      background-clip:text;
+      color:transparent;
+    }
+
+    .winner-card p{
+      margin:18px 0 24px;
+      color:var(--muted);
+      font-weight:900;
+      font-size:18px;
+      line-height:1.45;
+    }
+
+    .confetti-canvas{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+      pointer-events:none;
+      z-index:95;
+    }
+
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:24px;
+      transform:translateX(-50%) translateY(20px);
+      z-index:130;
+      padding:13px 18px;
+      border-radius:999px;
+      background:#101828;
+      color:#fff;
+      font-weight:1000;
+      box-shadow:0 16px 34px rgba(16,24,40,.26);
+      opacity:0;
+      pointer-events:none;
+      transition:opacity .22s ease, transform .22s ease;
+    }
+
+    .toast.show{
+      opacity:1;
+      transform:translateX(-50%) translateY(0);
+    }
+
+    [hidden]{display:none !important}
+
+    @media (max-width:900px){
+      .top{grid-template-columns:1fr}
+      .cube-panel{order:-1}
+      .game-map{height:740px}
+      .stop{
+        width:46px;
+        height:46px;
+        border-radius:16px;
+        font-size:14px;
+      }
+      .pawn{
+        width:56px;
+        height:56px;
+        font-size:28px;
+      }
+      .finish-label{
+        right:12px;
+        font-size:16px;
+      }
+    }
+
+    @media (max-width:560px){
+      .app{
+        width:94vw;
+      }
+
+      .hero{
+        border-radius:24px;
+      }
+
+      .hero-actions button{
+        width:100%;
+      }
+
+      .game-map{
+        height:790px;
+        border-radius:28px;
+      }
+
+      .map-title{
+        left:14px;
+        top:14px;
+        font-size:13px;
+      }
+
+      .finish-label{
+        top:auto;
+        bottom:14px;
+        transform:none;
+        right:14px;
+      }
+
+      .modal-card,
+      .intro-card,
+      .info-card,
+      .winner-card{
+        padding:20px;
+        border-radius:28px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas class="confetti-canvas" id="confettiCanvas" aria-hidden="true"></canvas>
+  <div class="toast" id="toast">Готово</div>
+
+  <div class="app">
+    <header class="hero">
+      <div>
+        <h1>Историческая гонка</h1>
+        <p>Игрок против бота • 36 вопросов • темы: репрессии, война, культура, хозяйство, независимость</p>
+      </div>
+
+      <div class="hero-actions">
+        <button class="ghost-btn" id="infoBtn" type="button">Как играть</button>
+        <button class="danger-btn" id="newGameBtn" type="button">Новая игра</button>
+      </div>
+    </header>
+
+    <section class="top">
+      <article class="team-card blue active" id="blueCard">
+        <div class="team-name">
+          <span class="team-dot"></span>
+          Игрок
+        </div>
+        <div class="team-sub">Ты бросаешь кубик и сам выбираешь ответ.</div>
+
+        <div class="team-stats">
+          <div class="stat">
+            <b id="bluePos">0</b>
+            <span>позиция</span>
+          </div>
+          <div class="stat">
+            <b id="blueScore">0</b>
+            <span>баллы</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="cube-panel">
+        <button class="roll-btn" id="rollBtn" title="Бросить кубик">
+          <div class="rubik" id="rubik">
+            <div class="face front"></div>
+            <div class="face back"></div>
+            <div class="face right"></div>
+            <div class="face left"></div>
+            <div class="face topFace"></div>
+            <div class="face bottom"></div>
+
+            <div class="cube-number" id="cubeNumber">
+              <strong>?</strong>
+              <span>ход</span>
+            </div>
+          </div>
+        </button>
+        <div class="turn-label" id="turnLabel">Нажми «Начать игру»</div>
+      </article>
+
+      <article class="team-card red" id="redCard">
+        <div class="team-name">
+          <span class="team-dot"></span>
+          Бот-историк Егор Евгеньевич 🐻 🤖
+        </div>
+        <div class="team-sub">Сам бросает кубик и отвечает. Иногда ошибается — железо тоже волнуется.</div>
+
+        <div class="team-stats">
+          <div class="stat">
+            <b id="redPos">0</b>
+            <span>позиция</span>
+          </div>
+          <div class="stat">
+            <b id="redScore">0</b>
+            <span>баллы</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <main class="game-map" id="gameMap">
+      <div class="map-title">Карта викторины</div>
+      <div class="finish-label">ФИНИШ</div>
+
+      <svg class="track-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline id="blueLineWide" class="track-line blue-line" points=""></polyline>
+        <polyline id="redLineWide" class="track-line red-line" points=""></polyline>
+        <polyline id="blueLineThin" class="track-line-thin blue-line" points=""></polyline>
+        <polyline id="redLineThin" class="track-line-thin red-line" points=""></polyline>
+      </svg>
+
+      <div id="stopsLayer"></div>
+
+      <div class="pawn blue-pawn" id="bluePawn">♞</div>
+      <div class="pawn red-pawn" id="redPawn">🤖</div>
+    </main>
+  </div>
+
+  <!-- START MODAL -->
+  <section class="intro-modal" id="introModal">
+    <div class="intro-card">
+      <h2>Готовы к викторине?</h2>
+
+      <p>
+        Это историческая гонка по темам: репрессивная политика советской власти,
+        Узбекистан в годы Второй мировой войны, подвиги фронтовиков, наука и культура,
+        послевоенное хозяйство и путь к независимости.
+      </p>
+
+      <ul>
+        <li>Игрок и бот Егор Евгеньевич ходят по очереди.</li>
+        <li>Нажми на кубик, чтобы сделать ход.</li>
+        <li>После хода появится вопрос с 4 вариантами ответа.</li>
+        <li>Верный ответ даёт 1 балл.</li>
+        <li>Неверный ответ возвращает участника на 1 клетку назад.</li>
+        <li>Бот Егор Евгеньевич ходит сам и иногда ошибается.</li>
+        <li>Побеждает тот, кто первым дойдёт до финиша.</li>
+      </ul>
+
+      <div class="intro-note">
+        Совет: внимательно читай вопрос. Бот Егор Евгеньевич быстрый, но не бессмертный. История любит внимательных.
+      </div>
+
+      <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+        <button class="main-btn" id="startGameBtn" type="button">Начать игру</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUESTION MODAL -->
+  <section class="modal" id="questionModal" hidden>
+    <div class="modal-card">
+      <div class="question-head">
+        <div class="question-team blue-bg" id="modalTeam">Команда</div>
+        <div class="question-number" id="questionNumber">Вопрос</div>
+      </div>
+
+      <div class="question-topic" id="questionTopic">Тема</div>
+      <h2 class="question-text" id="questionText"></h2>
+      <div class="answers" id="answers"></div>
+      <div class="result-note" id="resultNote"></div>
+    </div>
+  </section>
+
+  <!-- INFO MODAL -->
+  <section class="info-modal" id="infoModal" hidden>
+    <div class="info-card">
+      <div class="modal-head">
+        <div class="modal-title">Как работает игра</div>
+        <button class="close-btn" id="infoClose" type="button">×</button>
+      </div>
+
+      <p>
+        Это статичная версия сайта: вопросы уже встроены в код, импорт Word не нужен.
+        Второй участник — бот Егор Евгеньевич. Он автоматически бросает кубик и выбирает ответ.
+      </p>
+
+      <ul>
+        <li>Твой ход: нажми на кубик и ответь на вопрос.</li>
+        <li>Ход бота: сайт сам бросит кубик и сам выберет ответ.</li>
+        <li>Верный ответ: +1 балл.</li>
+        <li>Неверный ответ: участник отступает на одну клетку назад.</li>
+        <li>Финиш решает всё. Баллы нужны для интриги и красоты.</li>
+      </ul>
+
+      <div style="margin-top:18px; display:flex; justify-content:flex-end;">
+        <button class="main-btn" id="infoOk" type="button">Понятно</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- WINNER SCREEN -->
+  <section class="winner" id="winnerScreen" hidden>
+    <div class="winner-card">
+      <h2 id="winnerTitle">Победа!</h2>
+      <p id="winnerText"></p>
+      <button class="main-btn" id="playAgainBtn" type="button">Играть ещё раз</button>
+    </div>
+  </section>
+
+  <script>
+    const TOTAL_STOPS = 20;
+    const FINISH = TOTAL_STOPS - 1;
+    const BOT_ACCURACY = 0.72; // 72% правильных ответов, 28% ошибок
+
+    const QUESTIONS = [
+      {
+        topic:"Репрессивная политика",
+        q:"В какой период особенно усилилась репрессивная политика советской власти в Узбекистане?",
+        a:["1920–1930-е годы","1860–1870-е годы","1950–1960-е годы","1990-е годы"],
+        correct:0
+      },
+      {
+        topic:"Тоталитарная система",
+        q:"Что было одной из главных черт тоталитарного режима?",
+        a:["Полный контроль государства над обществом","Полная свобода политических партий","Отказ государства от идеологии","Самостоятельность всех республик"],
+        correct:0
+      },
+      {
+        topic:"Тоталитарная система",
+        q:"Кто особенно сильно подвергался давлению в национальных республиках?",
+        a:["Национальные элиты, интеллигенция и духовенство","Только иностранные туристы","Только торговцы на рынках","Только школьники младших классов"],
+        correct:0
+      },
+      {
+        topic:"Начало репрессий",
+        q:"Как называлось одно из первых политических дел против местных руководителей в Узбекской ССР?",
+        a:["«Группа восемнадцати»","«Дело декабристов»","«Союз трёх ханов»","«Кокандский протокол»"],
+        correct:0
+      },
+      {
+        topic:"Начало репрессий",
+        q:"В чём обвиняли участников «группы восемнадцати»?",
+        a:["В национализме и контрреволюционной деятельности","В открытии новых школ","В развитии хлопководства","В строительстве железных дорог"],
+        correct:0
+      },
+      {
+        topic:"Касимовщина",
+        q:"Кто был арестован в 1929 году по делу, получившему название «касимовщина»?",
+        a:["Саъдулла Касимов","Абдулла Кадыри","Собир Рахимов","Тошмухаммад Кары-Ниязов"],
+        correct:0
+      },
+      {
+        topic:"Касимовщина",
+        q:"В чём обвиняли Саъдуллу Касимова и его соратников?",
+        a:["В поддержке басмачества и связях с националистическими организациями","В создании Академии наук","В эвакуации детей","В строительстве Фархадской ГЭС"],
+        correct:0
+      },
+      {
+        topic:"Репрессии интеллигенции",
+        q:"Какой известный просветитель был арестован вместе с представителями интеллигенции в Ташкенте?",
+        a:["Мунаввар кори Абдурашидханов","Зиба Ганиева","Кучкар Турдиев","Абдусамат Тайметов"],
+        correct:0
+      },
+      {
+        topic:"Репрессии интеллигенции",
+        q:"С какими организациями связывали обвинения против представителей интеллигенции?",
+        a:["«Миллий иттиход» и «Миллий истиклол»","ООН и ЮНЕСКО","СНГ и ШОС","ГКО и Наркомат обороны"],
+        correct:0
+      },
+      {
+        topic:"Судебные процессы",
+        q:"Почему перевод следствия по репрессивным делам в Москву был важным признаком?",
+        a:["Он показывал строгий централизованный контроль","Он означал полную независимость суда","Он освобождал обвиняемых","Он отменял идеологическое давление"],
+        correct:0
+      },
+      {
+        topic:"Большой террор",
+        q:"В какие годы репрессии приняли наиболее массовый характер?",
+        a:["1937–1938 годы","1941–1945 годы","1989–1991 годы","1953–1956 годы"],
+        correct:0
+      },
+      {
+        topic:"Большой террор",
+        q:"Сколько человек было арестовано в Узбекистане в годы Большого террора?",
+        a:["Более 41 тысячи человек","Около 500 человек","Ровно 1000 человек","Менее 100 человек"],
+        correct:0
+      },
+      {
+        topic:"Жертвы репрессий",
+        q:"Кто из выдающихся деятелей узбекской культуры стал жертвой репрессий?",
+        a:["Фитрат, Чулпан и Абдулла Кадыри","Айбек, Навои и Бабур","Собир Рахимов, Тайметов и Турдиев","Кары-Ниязов, Ашрафи и Чуковский"],
+        correct:0
+      },
+      {
+        topic:"Жертвы репрессий",
+        q:"В какой день были расстреляны Фитрат, Чулпан и Абдулла Кадыри?",
+        a:["4 октября 1938 года","22 июня 1941 года","31 августа 1991 года","21 октября 1989 года"],
+        correct:0
+      },
+      {
+        topic:"Культурные последствия",
+        q:"Как репрессии ударили по культурному наследию?",
+        a:["Закрывались мечети и медресе, уничтожались рукописи и книги","Все памятники были восстановлены","Библиотеки получили полную свободу","Культурная жизнь не пострадала"],
+        correct:0
+      },
+      {
+        topic:"Память о репрессиях",
+        q:"Какой мемориальный комплекс в Ташкенте связан с памятью о жертвах репрессий?",
+        a:["«Шахидлар хотираси»","Парк Победы","Регистан","Гур-Эмир"],
+        correct:0
+      },
+      {
+        topic:"Вторая мировая война",
+        q:"Когда началась Вторая мировая война?",
+        a:["1 сентября 1939 года","22 июня 1941 года","9 мая 1945 года","31 августа 1991 года"],
+        correct:0
+      },
+      {
+        topic:"Начало войны",
+        q:"Когда Германия напала на Советский Союз?",
+        a:["22 июня 1941 года","1 сентября 1939 года","4 ноября 1943 года","20 июня 1990 года"],
+        correct:0
+      },
+      {
+        topic:"Реакция народа",
+        q:"Как жители Узбекистана проявили патриотизм в первые дни войны?",
+        a:["Участвовали в митингах и добровольно просились на фронт","Отказались помогать фронту","Прекратили работу заводов","Закрыли все школы"],
+        correct:0
+      },
+      {
+        topic:"Мобилизация",
+        q:"Сколько человек из Узбекистана было мобилизовано на фронт за годы войны?",
+        a:["Почти 2 миллиона человек","Около 10 тысяч человек","Менее 1000 человек","Только 200 тысяч детей"],
+        correct:0
+      },
+      {
+        topic:"Военное управление",
+        q:"Что произошло с экономикой в годы войны?",
+        a:["Она была переведена на военные нужды","Она полностью остановилась","Она стала независимой от фронта","Она занималась только торговлей"],
+        correct:0
+      },
+      {
+        topic:"Эвакуация",
+        q:"Сколько эвакуированных людей принял Узбекистан в годы войны?",
+        a:["Более 1,5 миллиона человек","Около 20 тысяч человек","Только 5 тысяч человек","Менее 100 человек"],
+        correct:0
+      },
+      {
+        topic:"Эвакуация",
+        q:"Сколько детей было эвакуировано в Узбекистан?",
+        a:["Около 200 тысяч детей","Около 2 тысяч детей","Более 5 миллионов детей","Ни одного ребёнка"],
+        correct:0
+      },
+      {
+        topic:"Промышленность",
+        q:"Почему Узбекистан стал важным промышленным центром в годы войны?",
+        a:["Сюда были эвакуированы заводы, выпускавшие продукцию для фронта","Здесь закрыли все предприятия","Здесь производили только игрушки","Здесь отменили промышленность"],
+        correct:0
+      },
+      {
+        topic:"Помощь фронту",
+        q:"Как народ Узбекистана помогал фронту?",
+        a:["Собирал средства, продукты, одежду, трудился в тылу","Только наблюдал за войной","Отказывался работать","Занимался только праздниками"],
+        correct:0
+      },
+      {
+        topic:"Героизм на фронте",
+        q:"Где сражались узбекистанцы в первые годы войны?",
+        a:["В Брестской крепости, под Ельней, Москвой и Вязьмой","Только в Африке","Только в Америке","Только в Австралии"],
+        correct:0
+      },
+      {
+        topic:"Оборона Москвы",
+        q:"Кем воевала Зиба Ганиева?",
+        a:["Медсестрой, пулемётчицей и снайпером","Только инженером на заводе","Только писательницей","Только учителем математики"],
+        correct:0
+      },
+      {
+        topic:"Герои фронта",
+        q:"Кто стал первым из узбеков, удостоенным звания Героя Советского Союза?",
+        a:["Кучкар Турдиев","Абдулла Кадыри","Мунаввар кори","Айбек"],
+        correct:0
+      },
+      {
+        topic:"Сталинград и Кавказ",
+        q:"Почему Сталинградская битва важна в истории войны?",
+        a:["Она стала началом коренного перелома","Она стала началом Второй мировой войны","Она привела к распаду СССР","Она была мирной конференцией"],
+        correct:0
+      },
+      {
+        topic:"Освобождение Европы",
+        q:"В каких европейских странах участвовали в освобождении узбекистанцы?",
+        a:["Белоруссии, Польше, Чехословакии, Венгрии, Австрии и Югославии","Только в Испании","Только в Португалии","Только в Швеции"],
+        correct:0
+      },
+      {
+        topic:"Финал войны",
+        q:"Какую важную миссию выполнил Абдусамат Тайметов?",
+        a:["Был среди лётчиков, доставивших в Москву Акт о капитуляции Германии и Знамя Победы","Основал Академию наук","Написал роман «Навои»","Принял закон о государственном языке"],
+        correct:0
+      },
+      {
+        topic:"Память о войне",
+        q:"Как с 1999 года отмечается 9 мая в Узбекистане?",
+        a:["День памяти и почестей","День независимости","День государственного языка","День Конституции"],
+        correct:0
+      },
+      {
+        topic:"Наука и культура",
+        q:"Какие произведения звучали как призыв к защите Родины в годы войны?",
+        a:["«Смерть врагу!» Айбека и «Возьми оружье в руки!» Хамида Алимджана","«Хамса» Навои и «Бабур-наме»","«Капитанская дочка» и «Ревизор»","«Война и мир» и «Мцыри»"],
+        correct:0
+      },
+      {
+        topic:"Наука",
+        q:"Когда была создана Академия наук Узбекской ССР?",
+        a:["4 ноября 1943 года","31 августа 1991 года","21 октября 1989 года","1 сентября 1939 года"],
+        correct:0
+      },
+      {
+        topic:"Наука",
+        q:"Кто стал первым президентом Академии наук Узбекской ССР?",
+        a:["Тошмухаммад Кары-Ниязов","Собир Рахимов","Кучкар Турдиев","Мунаввар кори"],
+        correct:0
+      },
+      {
+        topic:"Путь к независимости",
+        q:"Когда был принят Закон «Об основах государственной независимости Республики Узбекистан»?",
+        a:["31 августа 1991 года","20 июня 1990 года","21 октября 1989 года","24 марта 1990 года"],
+        correct:0
+      }
+    ];
+
+    const state = {
+      started:false,
+      current:"blue",
+      positions:{ blue:0, red:0 },
+      scores:{ blue:0, red:0 },
+      questionCursor:0,
+      locked:false,
+      winner:null
+    };
+
+    const teams = {
+      blue:{
+        name:"Игрок",
+        card:document.getElementById("blueCard"),
+        pawn:document.getElementById("bluePawn"),
+        posEl:document.getElementById("bluePos"),
+        scoreEl:document.getElementById("blueScore"),
+        colorClass:"blue-bg"
+      },
+      red:{
+        name:"Бот-историк Егор Евгеньевич🐻🤖",
+        card:document.getElementById("redCard"),
+        pawn:document.getElementById("redPawn"),
+        posEl:document.getElementById("redPos"),
+        scoreEl:document.getElementById("redScore"),
+        colorClass:"red-bg"
+      }
+    };
+
+    const startGameBtn = document.getElementById("startGameBtn");
+    const introModal = document.getElementById("introModal");
+
+    const infoBtn = document.getElementById("infoBtn");
+    const infoModal = document.getElementById("infoModal");
+    const infoClose = document.getElementById("infoClose");
+    const infoOk = document.getElementById("infoOk");
+
+    const newGameBtn = document.getElementById("newGameBtn");
+    const playAgainBtn = document.getElementById("playAgainBtn");
+
+    const rollBtn = document.getElementById("rollBtn");
+    const rubik = document.getElementById("rubik");
+    const cubeNumber = document.getElementById("cubeNumber");
+    const turnLabel = document.getElementById("turnLabel");
+
+    const stopsLayer = document.getElementById("stopsLayer");
+    const blueLineWide = document.getElementById("blueLineWide");
+    const redLineWide = document.getElementById("redLineWide");
+    const blueLineThin = document.getElementById("blueLineThin");
+    const redLineThin = document.getElementById("redLineThin");
+
+    const questionModal = document.getElementById("questionModal");
+    const modalTeam = document.getElementById("modalTeam");
+    const questionNumber = document.getElementById("questionNumber");
+    const questionTopic = document.getElementById("questionTopic");
+    const questionText = document.getElementById("questionText");
+    const answersEl = document.getElementById("answers");
+    const resultNote = document.getElementById("resultNote");
+
+    const winnerScreen = document.getElementById("winnerScreen");
+    const winnerTitle = document.getElementById("winnerTitle");
+    const winnerText = document.getElementById("winnerText");
+
+    const toast = document.getElementById("toast");
+    const confettiCanvas = document.getElementById("confettiCanvas");
+    const confettiCtx = confettiCanvas.getContext("2d");
+
+    let activeQuestion = null;
+    let toastTimer = null;
+    let ribbons = [];
+    let confettiRAF = null;
+    let confettiDpr = 1;
+
+    const baseX = [5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,98];
+    const blueY = [34,26,31,40,32,24,30,39,35,27,31,42,36,26,31,40,34,27,33,42];
+    const redY  = [67,75,69,60,68,77,71,62,66,74,70,59,65,76,71,62,68,75,69,58];
+
+    const paths = {
+      blue: baseX.map((x,i)=>({x, y:blueY[i]})),
+      red: baseX.map((x,i)=>({x, y:redY[i]}))
+    };
+
+    function showToast(message){
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function rand(min, max){
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffleArray(arr){
+      const copy = arr.slice();
+      for(let i = copy.length - 1; i > 0; i--){
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function makeCube(){
+      const colors = ["#2f80ed","#e94b5b","#f5b942","#28a86b","#ffffff","#ff8a00"];
+      document.querySelectorAll(".face").forEach((face, faceIndex) => {
+        face.innerHTML = "";
+        for(let i=0; i<9; i++){
+          const s = document.createElement("span");
+          s.className = "sticker";
+          s.style.background = colors[(i + faceIndex) % colors.length];
+          face.appendChild(s);
+        }
+      });
+    }
+
+    function renderTrack(){
+      const bluePoints = paths.blue.map(p => `${p.x},${p.y}`).join(" ");
+      const redPoints = paths.red.map(p => `${p.x},${p.y}`).join(" ");
+
+      blueLineWide.setAttribute("points", bluePoints);
+      redLineWide.setAttribute("points", redPoints);
+      blueLineThin.setAttribute("points", bluePoints);
+      redLineThin.setAttribute("points", redPoints);
+
+      stopsLayer.innerHTML = "";
+
+      ["blue", "red"].forEach(team => {
+        paths[team].forEach((p, index) => {
+          const stop = document.createElement("div");
+          stop.className = `stop ${team}-stop question`;
+
+          if(index === 0) stop.classList.add("start");
+          if(index === FINISH) stop.classList.add("finish");
+
+          stop.style.left = p.x + "%";
+          stop.style.top = p.y + "%";
+          stop.textContent = index === 0 ? "СТ" : index === FINISH ? "🏁" : index;
+
+          stopsLayer.appendChild(stop);
+        });
+      });
+    }
+
+    function updatePassedStops(){
+      document.querySelectorAll(".stop").forEach(stop => {
+        stop.classList.remove("passed-blue", "passed-red");
+      });
+
+      ["blue", "red"].forEach(team => {
+        const stops = Array.from(document.querySelectorAll(`.${team}-stop`));
+        stops.forEach((stop, index) => {
+          if(index <= state.positions[team]){
+            stop.classList.add(team === "blue" ? "passed-blue" : "passed-red");
+          }
+        });
+      });
+    }
+
+    function updatePawns(){
+      ["blue","red"].forEach(team => {
+        const pos = state.positions[team];
+        const p = paths[team][pos];
+        teams[team].pawn.style.left = p.x + "%";
+        teams[team].pawn.style.top = p.y + "%";
+      });
+
+      updatePassedStops();
+    }
+
+    function updateCards(){
+      teams.blue.posEl.textContent = state.positions.blue;
+      teams.red.posEl.textContent = state.positions.red;
+      teams.blue.scoreEl.textContent = state.scores.blue;
+      teams.red.scoreEl.textContent = state.scores.red;
+
+      teams.blue.card.classList.toggle("active", state.current === "blue" && state.started && !state.winner);
+      teams.red.card.classList.toggle("active", state.current === "red" && state.started && !state.winner);
+
+      if(!state.started){
+        turnLabel.textContent = "Нажми «Начать игру»";
+        rollBtn.disabled = true;
+        return;
+      }
+
+      if(state.winner){
+        rollBtn.disabled = true;
+        turnLabel.textContent = "Игра завершена";
+        return;
+      }
+
+      if(state.current === "blue"){
+        rollBtn.disabled = state.locked;
+        turnLabel.textContent = state.locked ? "Идёт ход..." : "Твой ход: брось кубик";
+      } else {
+        rollBtn.disabled = true;
+        turnLabel.textContent = "Ход бота: он думает...";
+      }
+    }
+
+    function nextQuestion(){
+      const q = QUESTIONS[state.questionCursor % QUESTIONS.length];
+      state.questionCursor++;
+      return q;
+    }
+
+    function rollDice(isBot = false){
+      if(!state.started || state.locked || state.winner) return;
+
+      if(state.current === "red" && !isBot) return;
+      if(state.current === "blue" && isBot) return;
+
+      const team = state.current;
+      state.locked = true;
+      updateCards();
+
+      const dice = rand(1, 4);
+      cubeNumber.innerHTML = `<strong>${dice}</strong><span>ход</span>`;
+
+      if(team === "red"){
+        rollBtn.classList.add("bot-click");
+        setTimeout(() => rollBtn.classList.remove("bot-click"), 600);
+      }
+
+      rubik.classList.remove("rolling");
+      void rubik.offsetWidth;
+      rubik.classList.add("rolling");
+
+      setTimeout(() => {
+        moveTeam(team, dice);
+
+        setTimeout(() => {
+          if(state.positions[team] >= FINISH){
+            showWinner(team);
+            return;
+          }
+
+          openQuestion(team);
+        }, 520);
+      }, 940);
+    }
+
+    function moveTeam(team, steps){
+      const start = state.positions[team];
+      const end = Math.min(FINISH, start + steps);
+      state.positions[team] = end;
+
+      teams[team].pawn.classList.add("moving");
+      updatePawns();
+
+      setTimeout(() => {
+        teams[team].pawn.classList.remove("moving");
+      }, 560);
+    }
+
+    function openQuestion(team){
+      const q = nextQuestion();
+      const answers = shuffleArray(q.a.map((text, index) => ({
+        text,
+        correct:index === q.correct
+      })));
+
+      activeQuestion = {
+        team,
+        question:q,
+        answers,
+        answered:false
+      };
+
+      modalTeam.textContent = teams[team].name;
+      modalTeam.className = `question-team ${teams[team].colorClass}`;
+      questionNumber.textContent = `Вопрос ${state.questionCursor} / ${QUESTIONS.length}`;
+      questionTopic.textContent = q.topic;
+      questionText.textContent = q.q;
+      resultNote.textContent = team === "red"
+        ? "Бот Егор Евгеньевич анализирует варианты..."
+        : "Выбери правильный ответ.";
+
+      answersEl.innerHTML = "";
+
+      answers.forEach((answer, index) => {
+        const btn = document.createElement("button");
+        btn.className = "answer";
+        btn.type = "button";
+        btn.textContent = `${String.fromCharCode(65 + index)}) ${answer.text}`;
+
+        if(team === "blue"){
+          btn.addEventListener("click", () => handleAnswer(index));
+        } else {
+          btn.disabled = true;
+        }
+
+        answersEl.appendChild(btn);
+      });
+
+      questionModal.hidden = false;
+
+      if(team === "red"){
+        const delay = rand(1100, 1900);
+        setTimeout(botChooseAnswer, delay);
+      }
+    }
+
+    function botChooseAnswer(){
+      if(!activeQuestion || activeQuestion.team !== "red" || activeQuestion.answered) return;
+
+      const correctIndex = activeQuestion.answers.findIndex(a => a.correct);
+      const wrongIndexes = activeQuestion.answers
+        .map((a, i) => a.correct ? null : i)
+        .filter(i => i !== null);
+
+      const botIsCorrect = Math.random() < BOT_ACCURACY;
+      const chosenIndex = botIsCorrect
+        ? correctIndex
+        : wrongIndexes[rand(0, wrongIndexes.length - 1)];
+
+      const buttons = Array.from(answersEl.querySelectorAll(".answer"));
+      buttons[chosenIndex].classList.add("bot-choice");
+
+      setTimeout(() => handleAnswer(chosenIndex, true), 450);
+    }
+
+    function handleAnswer(index, isBot = false){
+      if(!activeQuestion || activeQuestion.answered) return;
+
+      activeQuestion.answered = true;
+
+      const team = activeQuestion.team;
+      const answer = activeQuestion.answers[index];
+      const buttons = Array.from(answersEl.querySelectorAll(".answer"));
+
+      buttons.forEach((btn, i) => {
+        btn.disabled = true;
+        if(activeQuestion.answers[i].correct) btn.classList.add("correct");
+      });
+
+      if(answer.correct){
+        state.scores[team]++;
+        buttons[index].classList.add("correct");
+
+        resultNote.textContent = team === "red"
+          ? "Бот Егор Евгеньевич ответил правильно. Да, иногда железяка знает историю."
+          : "Верно! +1 балл.";
+      } else {
+        buttons[index].classList.add("wrong");
+        state.positions[team] = Math.max(0, state.positions[team] - 1);
+        updatePawns();
+
+        resultNote.textContent = team === "red"
+          ? "Бот Егор Евгеньевич ошибся и отступает на 1 клетку. Прекрасный момент для человека."
+          : "Неверно. Ты отступаешь на 1 клетку.";
+      }
+
+      updateCards();
+
+      setTimeout(() => {
+        questionModal.hidden = true;
+        activeQuestion = null;
+        switchTurn();
+      }, isBot ? 1900 : 1700);
+    }
+
+    function switchTurn(){
+      if(state.winner) return;
+
+      state.current = state.current === "blue" ? "red" : "blue";
+      state.locked = false;
+      updateCards();
+
+      if(state.current === "red"){
+        setTimeout(() => rollDice(true), 900);
+      }
+    }
+
+    function showWinner(team){
+      state.winner = team;
+      state.locked = false;
+      updateCards();
+
+      const name = teams[team].name;
+      winnerTitle.textContent = team === "blue" ? "Победа игрока!" : "Победил бот Егор Евгеньевич!";
+      winnerText.textContent =
+        team === "blue"
+          ? `Ты дошёл до финиша первым. Итог: ${state.scores.blue} баллов. Бот Егор Евгеньевич набрал ${state.scores.red}. Историческая справедливость восстановлена.`
+          : `Бот Егор Евгеньевич дошёл до финиша первым. Итог: ${state.scores.red} баллов. У игрока ${state.scores.blue}. Ничего, реванш — тоже часть учебного процесса.`;
+
+      winnerScreen.hidden = false;
+      launchConfetti();
+    }
+
+    function resetGame(){
+      state.started = true;
+      state.current = "blue";
+      state.positions.blue = 0;
+      state.positions.red = 0;
+      state.scores.blue = 0;
+      state.scores.red = 0;
+      state.questionCursor = 0;
+      state.locked = false;
+      state.winner = null;
+      activeQuestion = null;
+
+      winnerScreen.hidden = true;
+      questionModal.hidden = true;
+      introModal.hidden = true;
+      cubeNumber.innerHTML = `<strong>?</strong><span>ход</span>`;
+
+      updatePawns();
+      updateCards();
+      showToast("Новая игра началась");
+    }
+
+    function openInfo(){
+      infoModal.hidden = false;
+    }
+
+    function closeInfo(){
+      infoModal.hidden = true;
+    }
+
+    function resizeConfetti(){
+      confettiDpr = Math.max(1, window.devicePixelRatio || 1);
+      confettiCanvas.width = Math.floor(window.innerWidth * confettiDpr);
+      confettiCanvas.height = Math.floor(window.innerHeight * confettiDpr);
+      confettiCanvas.style.width = window.innerWidth + "px";
+      confettiCanvas.style.height = window.innerHeight + "px";
+      confettiCtx.setTransform(confettiDpr,0,0,confettiDpr,0,0);
+    }
+
+    function launchConfetti(){
+      resizeConfetti();
+      ribbons = [];
+
+      const colors = ["#2f80ed","#e94b5b","#f5b942","#28a86b","#ffffff","#ff8a00"];
+
+      for(let i=0; i<150; i++){
+        ribbons.push({
+          x:Math.random() * window.innerWidth,
+          y:-20 - Math.random() * window.innerHeight * .4,
+          vx:-2 + Math.random() * 4,
+          vy:2 + Math.random() * 5,
+          size:6 + Math.random() * 9,
+          rotate:Math.random() * Math.PI,
+          vr:-.2 + Math.random() * .4,
+          color:colors[rand(0, colors.length - 1)],
+          life:90 + Math.random() * 70
+        });
+      }
+
+      if(confettiRAF) cancelAnimationFrame(confettiRAF);
+      tickConfetti();
+    }
+
+    function tickConfetti(){
+      confettiCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+
+      ribbons.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += .035;
+        p.rotate += p.vr;
+        p.life--;
+
+        confettiCtx.save();
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate(p.rotate);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.size/2, -p.size/3, p.size, p.size * .62);
+        confettiCtx.restore();
+      });
+
+      ribbons = ribbons.filter(p => p.life > 0 && p.y < window.innerHeight + 40);
+
+      if(ribbons.length){
+        confettiRAF = requestAnimationFrame(tickConfetti);
+      } else {
+        confettiCtx.clearRect(0,0,window.innerWidth,window.innerHeight);
+        confettiRAF = null;
+      }
+    }
+
+    function init(){
+      makeCube();
+      renderTrack();
+      updatePawns();
+      updateCards();
+      resizeConfetti();
+
+      startGameBtn.addEventListener("click", resetGame);
+      newGameBtn.addEventListener("click", resetGame);
+      playAgainBtn.addEventListener("click", resetGame);
+
+      rollBtn.addEventListener("click", () => rollDice(false));
+
+      infoBtn.addEventListener("click", openInfo);
+      infoClose.addEventListener("click", closeInfo);
+      infoOk.addEventListener("click", closeInfo);
+
+      infoModal.addEventListener("click", (e) => {
+        if(e.target === infoModal) closeInfo();
+      });
+
+      window.addEventListener("resize", () => {
+        updatePawns();
+        resizeConfetti();
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if(e.key === "Escape"){
+          infoModal.hidden = true;
+        }
+
+        if(e.code === "Space" && state.started && state.current === "blue" && !state.locked && !state.winner){
+          e.preventDefault();
+          rollDice(false);
+        }
+      });
+    }
+
+    init();
+  </script>
+</body>
+</html>
